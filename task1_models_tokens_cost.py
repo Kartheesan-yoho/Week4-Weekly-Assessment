@@ -21,6 +21,8 @@ from pathlib import Path
 
 import tiktoken
 
+from table_utils import format_ascii_table, write_csv
+
 
 @dataclass(frozen=True)
 class ModelFamilySpec:
@@ -275,107 +277,120 @@ RECOMMENDATIONS = {
 }
 
 
-def render_markdown_report(
+def export_tables(
     token_rows: list[dict],
     cost_summary: dict,
     cost_rows: list[dict],
-) -> str:
-    """Render all Task 1 tables, calculations, and recommendations to Markdown."""
-    lines: list[str] = [
-        "# Task 1: Models, Tokens and Cost",
-        "",
-        "## 1. Foundation Model Family Comparison",
-        "",
-        "| Family | Representative Models | Owner | Weights | Context Window | Key Strengths | Official Sources |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+    out_dir: Path,
+) -> list[Path]:
+    """Export all Task 1 tables to structured CSV files and print ASCII tables."""
+    saved: list[Path] = []
+
+    comp_headers = [
+        "Family",
+        "Representative Models",
+        "Owner",
+        "Weights",
+        "Context Window",
+        "Key Strengths",
+        "Official Sources",
     ]
-    for spec in MODEL_FAMILIES:
-        lines.append(
-            f"| {spec.family} | {spec.representative_models} | {spec.owner} | "
-            f"{spec.weights} | {spec.context_window} | {spec.strengths} | {spec.source_url} |"
-        )
-
-    lines.extend(
+    comp_rows = [
         [
-            "",
-            "## 2. Token Count & Words-Per-Token Analysis (`tiktoken` `cl100k_base`)",
-            "",
-            "| Text Sample | Characters | Words | Tokens | Words / Token | Tokens / Word |",
-            "| :--- | ---: | ---: | ---: | ---: | ---: |",
+            s.family,
+            s.representative_models,
+            s.owner,
+            s.weights,
+            s.context_window,
+            s.strengths,
+            s.source_url,
         ]
-    )
-    for r in token_rows:
-        lines.append(
-            f"| {r['label']} | {r['chars']} | {r['words']} | {r['tokens']} | "
-            f"{r['words_per_token']:.4f} | {r['tokens_per_word']:.2f} |"
-        )
+        for s in MODEL_FAMILIES
+    ]
+    saved.append(write_csv(out_dir / "task1_model_comparison.csv", comp_headers, comp_rows))
 
-    lines.extend(
+    tok_headers = [
+        "Text Sample",
+        "Characters",
+        "Words",
+        "Tokens",
+        "Words_Per_Token",
+        "Tokens_Per_Word",
+        "Fits_8k",
+        "Max_Copies_8k",
+        "Fits_128k",
+        "Max_Copies_128k",
+    ]
+    tok_rows = [
         [
-            "",
-            "> **Observation:** English prose averages ~0.77-0.82 words per token, JSON drops to "
-            f"{token_rows[3]['words_per_token']:.4f} words/token due to structural punctuation and keys, "
-            f"and Tamil script drops sharply to {token_rows[4]['words_per_token']:.4f} words/token "
-            f"({token_rows[4]['tokens_per_word']:.2f} tokens/word) because UTF-8 non-Latin characters "
-            "split into multiple byte-level BPE tokens.",
-            "",
-            "## 3. Context Window Fit Analysis (8k vs 128k)",
-            "",
-            "| Text Sample | Tokens | Fits 8k (8,192)? | Max Copies in 8k | Fits 128k (131,072)? | Max Copies in 128k |",
-            "| :--- | ---: | :---: | ---: | :---: | ---: |",
+            r["label"],
+            r["chars"],
+            r["words"],
+            r["tokens"],
+            f"{r['words_per_token']:.4f}",
+            f"{r['tokens_per_word']:.2f}",
+            "Yes" if r["fits_8k"] else "No",
+            r["copies_in_8k"],
+            "Yes" if r["fits_128k"] else "No",
+            r["copies_in_128k"],
         ]
-    )
-    for r in token_rows:
-        lines.append(
-            f"| {r['label']} | {r['tokens']} | {'Yes' if r['fits_8k'] else 'No'} | "
-            f"{r['copies_in_8k']} | {'Yes' if r['fits_128k'] else 'No'} | {r['copies_in_128k']} |"
-        )
+        for r in token_rows
+    ]
+    saved.append(write_csv(out_dir / "task1_token_analysis.csv", tok_headers, tok_rows))
 
-    lines.extend(
+    cost_headers = [
+        "Model",
+        "Input_USD_per_1M",
+        "Output_USD_per_1M",
+        "Monthly_Chats",
+        "Monthly_Input_Tokens",
+        "Monthly_Output_Tokens",
+        "Cost_Per_Chat_USD",
+        "Monthly_Cost_30d_USD",
+        "Annual_Cost_USD",
+    ]
+    c_rows = [
         [
-            "",
-            "All 5 individual samples fit inside both an 8k (8,192 tokens) and a 128k (131,072 tokens) window; "
-            "however, in production you must also reserve space for system prompts, conversation history, "
-            f"retrieved chunks, and output tokens (for instance, {token_rows[2]['copies_in_8k']} copies of the "
-            f"page sample fit in 8k and {token_rows[2]['copies_in_128k']} copies fit in 128k).",
-            "",
-            "## 4. Monthly Cost Estimation",
-            "",
-            f"- **Traffic:** {cost_summary['chats_per_day']:,} chats/day x {cost_summary['days_per_month']} days = **{cost_summary['monthly_chats']:,} chats/month**",
-            f"- **Monthly Input Tokens:** {cost_summary['monthly_chats']:,} x {cost_summary['input_per_chat']:,} = **{cost_summary['monthly_input_tokens']:,} tokens (45.0M)**",
-            f"- **Monthly Output Tokens:** {cost_summary['monthly_chats']:,} x {cost_summary['output_per_chat']:,} = **{cost_summary['monthly_output_tokens']:,} tokens (12.0M)**",
-            "",
-            "| Model | Input $/1M | Output $/1M | Cost / Chat | Monthly Cost (30d) | Annual Cost |",
-            "| :--- | ---: | ---: | ---: | ---: | ---: |",
+            c["model"],
+            f"{c['price_in']:.2f}",
+            f"{c['price_out']:.2f}",
+            cost_summary["monthly_chats"],
+            cost_summary["monthly_input_tokens"],
+            cost_summary["monthly_output_tokens"],
+            f"{c['per_chat_usd']:.6f}",
+            f"{c['monthly_usd']:.2f}",
+            f"{c['annual_usd']:.2f}",
         ]
-    )
-    for c in cost_rows:
-        lines.append(
-            f"| {c['model']} | ${c['price_in']:.2f} | ${c['price_out']:.2f} | "
-            f"${c['per_chat_usd']:.6f} | **${c['monthly_usd']:.2f}** | ${c['annual_usd']:.2f} |"
-        )
+        for c in cost_rows
+    ]
+    saved.append(write_csv(out_dir / "task1_cost_estimate.csv", cost_headers, c_rows))
 
-    lines.extend(["", "## 5. Deployment Recommendations (5-Line Justifications)", ""])
-    lines.append("### Public Customer-Support Bot")
-    lines.extend(RECOMMENDATIONS["public_support_bot"])
-    lines.extend(["", "### Private On-Premise Tool"])
-    lines.extend(RECOMMENDATIONS["private_on_prem_tool"])
-    lines.append("")
-    return "\n".join(lines)
+    rec_headers = ["Use Case", "Line_1", "Line_2", "Line_3", "Line_4", "Line_5"]
+    rec_rows = [
+        ["Public Customer-Support Bot", *RECOMMENDATIONS["public_support_bot"]],
+        ["Private On-Premise Tool", *RECOMMENDATIONS["private_on_prem_tool"]],
+    ]
+    saved.append(write_csv(out_dir / "task1_recommendations.csv", rec_headers, rec_rows))
+
+    print("\n=== Task 1.1: Foundation Model Families ===")
+    print(format_ascii_table(comp_headers, comp_rows, max_col_width=32))
+    print("\n=== Task 1.2 & 1.3: Token Analysis & Context Window Fit (cl100k_base) ===")
+    print(format_ascii_table(tok_headers, tok_rows, max_col_width=24))
+    print("\n=== Task 1.4: Monthly Cost Estimation (30,000 chats: 45M in + 12M out) ===")
+    print(format_ascii_table(cost_headers, c_rows, max_col_width=30))
+    print("\n=== Task 1.5: Deployment Recommendations ===")
+    print(format_ascii_table(["Use Case", "Recommendation & Summary"], [[r[0], r[1]] for r in rec_rows], max_col_width=70))
+    return saved
 
 
 def main() -> None:
     token_rows = analyze_tokens("cl100k_base")
     cost_summary, cost_rows = build_cost_estimates()
-    report = render_markdown_report(token_rows, cost_summary, cost_rows)
-
     out_dir = Path(__file__).resolve().parent / "outputs"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    report_path = out_dir / "task1_report.md"
-    report_path.write_text(report, encoding="utf-8")
-
-    print(report)
-    print(f"\nSaved Task 1 report to: {report_path}")
+    saved = export_tables(token_rows, cost_summary, cost_rows, out_dir)
+    print("\nSaved Task 1 CSV tables:")
+    for p in saved:
+        print(f" - {p}")
 
 
 if __name__ == "__main__":

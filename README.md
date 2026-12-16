@@ -10,6 +10,7 @@ Week4_Weekly Assessment/
 ├── .gitignore                         # Ignores .env, __pycache__, .venv, IDE files
 ├── requirements.txt                   # Python dependencies
 ├── llm_client.py                      # Shared Gemini API helper with rate-limit pacing & retry backoff
+├── table_utils.py                     # Shared CSV export and formatted ASCII table printer
 ├── task1_models_tokens_cost.py        # Task 1: Model family comparison, tiktoken analysis, cost estimator
 ├── task2_capabilities_limitations.py  # Task 2: Capabilities & limitations lab + 5 production safeguards
 ├── task3_transformer_concepts.py      # Task 3: NumPy self-attention, 2-head MHA, sinusoidal PE, BERT/GPT-2
@@ -22,12 +23,26 @@ Week4_Weekly Assessment/
 │   ├── v2_structured.txt              # Role / Task / Rules / Constraints / JSON format prompt
 │   └── v3_few_shot.txt                # Structured prompt + 3 few-shot examples
 └── outputs/
-    ├── task1_report.md                # Generated Task 1 tables, cost calculations, and recommendations
-    ├── task2_report.md                # Generated Task 2 test results table and safeguards
+    ├── task1_model_comparison.csv     # Task 1: GPT/Claude/Llama/Gemini comparison table
+    ├── task1_token_analysis.csv       # Task 1: tiktoken counts, words/token, 8k/128k context fit
+    ├── task1_cost_estimate.csv        # Task 1: Monthly & annual cost estimates
+    ├── task1_recommendations.csv      # Task 1: 5-line public & on-prem recommendations
+    ├── task2_results_table.csv        # Task 2: Test | Prompt | Result | Rating table
+    ├── task2_safeguards.csv           # Task 2: 5 business safeguards table
+    ├── task2_hand_verification.csv    # Task 2: Hand-verified arithmetic & logic check
     ├── task2_results.json             # Raw Task 2 responses and hand math verification
-    ├── positional_encoding.png        # 10x8 sinusoidal positional encoding heatmap & wave plot
-    ├── task3_report.md                # Generated Task 3 attention matrices, HF outputs, 6-line summary
-    ├── task4_report.md                # Generated Task 4 evaluation report
+    ├── positional_encoding.png        # Task 3: 10x8 sinusoidal positional encoding heatmap & wave plot
+    ├── task3_single_head_attention.csv# Task 3: 4x4 single-head attention weights + row sums
+    ├── task3_multi_head_attention.csv # Task 3: 2-head attention weights + row sums
+    ├── task3_positional_encoding.csv  # Task 3: 10x8 sinusoidal positional encoding values
+    ├── task3_hf_examples.csv          # Task 3: BERT fill-mask & GPT-2 generation outputs
+    ├── task3_architecture_summary.csv # Task 3: 6-line encoder vs decoder & RNN comparison
+    ├── task4_ticket_accuracy.csv      # Task 4: v1/v2/v3 accuracy comparison
+    ├── task4_ticket_predictions.csv   # Task 4: Per-ticket predictions across v1/v2/v3
+    ├── task4_cot_comparison.csv       # Task 4: Direct vs Chain-of-Thought on 5 word problems
+    ├── task4_sampling_comparison.csv  # Task 4: Temp (0, 0.7, 1.2) & top-p (0.3 vs 0.95) runs
+    ├── task4_resume_extraction.csv    # Task 4: Plain vs JSON mode Pydantic validation
+    ├── task4_prompt_rewrites.csv      # Task 4: 3 bad prompts vs rewritten prompts
     └── task4_results.json             # Raw Task 4 metrics and model outputs
 ```
 

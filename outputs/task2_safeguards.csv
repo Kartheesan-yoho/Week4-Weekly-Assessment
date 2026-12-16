@@ -1,0 +1,6 @@
+﻿Safeguard_No,Safeguard,Details
+1,Grounding via RAG + Explicit Abstention,Retrieve verified internal docs with source citations and instruct the model to answer 'I don't know' when evidence is absent.
+2,Deterministic Tools for Math & Lookups,"Offload arithmetic, tax/discount calculations, and policy dates to Python functions or SQL/API tools instead of mental LLM math."
+3,Strict Schema Validation (Pydantic / JSON Mode),Enforce typed JSON schemas on every structured output and reject/retry or fallback on validation errors.
+4,Input/Output Guardrails & PII Redaction,"Mask secrets, API keys, and sensitive customer PII before LLM calls, and scan outputs for policy or prompt-injection violations."
+5,Confidence Thresholds & Human-in-the-Loop Escalation,"Route low-confidence, high-financial-impact, or edge-case decisions (refunds, account deletions) to human reviewers with full audit logs."

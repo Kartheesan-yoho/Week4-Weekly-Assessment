@@ -13,10 +13,12 @@ Saves full outputs to outputs/task2_results.json and outputs/task2_report.md.
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
 from llm_client import DEFAULT_MODEL, generate_text
+from table_utils import format_ascii_table, write_csv
 
 
 SAMPLE_INCIDENT_TEXT = (
@@ -266,87 +268,100 @@ def run_lab() -> tuple[list[dict], dict]:
     return results, hand_math
 
 
-def sanitize_cell(text: str, limit: int = 240) -> str:
-    """Flatten newlines and pipes so Markdown table rows stay well-formed."""
-    flat = " ".join(text.replace("|", "/").split())
-    return flat[:limit] + ("..." if len(flat) > limit else "")
+def export_tables(results: list[dict], hand_math: dict, out_dir: Path) -> list[Path]:
+    """Export Task 2 results, hand verification, and safeguards as CSV tables."""
+    saved: list[Path] = []
 
-
-def render_report(results: list[dict], hand_math: dict) -> str:
-    lines: list[str] = [
-        "# Task 2: Capabilities and Limitations Lab",
-        "",
-        f"**Model Tested:** `{DEFAULT_MODEL}` (`temperature=0.0`)",
-        "",
-        "## 1. Results Summary Table (`Test | Prompt | Result | Rating`)",
-        "",
-        "| Test | Prompt | Result | Rating (1-5) |",
-        "| :--- | :--- | :--- | :---: |",
-    ]
+    res_headers = ["Test", "Prompt", "Result", "Rating_out_of_5"]
+    res_rows = []
     for r in results:
-        lines.append(
-            f"| {r['label']} | {sanitize_cell(r['prompt'], 140)} | "
-            f"{sanitize_cell(r['result'], 260)} | **{r['rating']}/5** |"
+        prompt_display = (
+            "[~3,500-word haystack with needle at Section 20] + Question: When does Region South-East billing reconciliation run, and who coordinates it?"
+            if r["id"] == "context_length_needle"
+            else " ".join(r["prompt"].split())
         )
-
-    lines.extend(["", "## 2. Detailed Outputs & Hand Verification", ""])
-    for r in results:
-        lines.extend(
+        res_rows.append(
             [
-                f"### {r['label']} (Rating: {r['rating']}/5)",
-                "",
-                "**Prompt:**",
-                "```text",
-                r["prompt"] if r["id"] != "context_length_needle" else "[~3,500-word haystack with needle at Section 20] + Question: When does Region South-East billing reconciliation run, and who coordinates it?",
-                "```",
-                "",
-                "**Model Output:**",
-                "```text",
-                r["result"],
-                "```",
-                "",
+                r["label"],
+                prompt_display,
+                " ".join(r["result"].split()),
+                f"{r['rating']}/5",
             ]
         )
+    saved.append(write_csv(out_dir / "task2_results_table.csv", res_headers, res_rows))
 
-    lines.extend(
+    safe_headers = ["Safeguard_No", "Safeguard", "Details"]
+    safe_rows = []
+    for idx, s in enumerate(SAFEGUARDS, start=1):
+        clean = s.lstrip("0123456789. ")
+        title, _, desc = clean.partition(":")
+        safe_rows.append([idx, title.strip(), desc.strip()])
+    saved.append(write_csv(out_dir / "task2_safeguards.csv", safe_headers, safe_rows))
+
+    hv_headers = ["Test", "Hand_Verified_Answer", "Verification_Details"]
+    hv_rows = [
         [
-            "### Hand Verification Notes",
-            "",
-            "- **Multi-Step Arithmetic (Hand Check):**",
-            f"  - Months 1-3: `120 * $45 * 3 = ${hand_math['phase1']:,}`",
-            f"  - Months 4-12 (9 months): `(120 * $45 + 35 * $40) * 9 = $6,800 * 9 = ${hand_math['phase2']:,}`",
-            f"  - Seat Subtotal: `${hand_math['seats_subtotal']:,}` -> After 10% discount: `${hand_math['discounted_seats']:,.2f}`",
-            f"  - Plus $1,250 onboarding fee: `${hand_math['pre_tax_total']:,.2f}` -> Plus 18% GST: **`${hand_math['final_total']:,.2f}`**",
-            "- **Logic Puzzle (Hand Check):**",
-            "  - Pick from **Mixed**. Because every label is wrong, 'Mixed' contains only Apples or only Oranges. "
-            "If you draw an Apple, 'Mixed' is actually **Apples**. Then the box labeled 'Oranges' cannot be Oranges "
-            "(wrong label) and cannot be Apples (already identified), so 'Oranges' is **Mixed**, leaving 'Apples' as **Oranges** (symmetric if an Orange is drawn).",
-            "",
-            "## 3. Five Safeguards for Business LLM Applications",
-            "",
-        ]
-    )
-    lines.extend(SAFEGUARDS)
-    lines.append("")
-    return "\n".join(lines)
+            "5a. Multi-Step Arithmetic",
+            f"${hand_math['final_total']:,.2f}",
+            (
+                f"Months 1-3: ${hand_math['phase1']:,}; Months 4-12: ${hand_math['phase2']:,}; "
+                f"Seats subtotal: ${hand_math['seats_subtotal']:,}; After 10% discount: ${hand_math['discounted_seats']:,.2f}; "
+                f"+$1,250 onboarding: ${hand_math['pre_tax_total']:,.2f}; +18% GST: ${hand_math['final_total']:,.2f}"
+            ),
+        ],
+        [
+            "5b. Logic Puzzle",
+            "Pick from 'Mixed'",
+            "All labels are wrong, so 'Mixed' contains only one fruit type; drawing 1 fruit reveals it, forcing unique relabeling of the remaining two boxes.",
+        ],
+    ]
+    saved.append(write_csv(out_dir / "task2_hand_verification.csv", hv_headers, hv_rows))
+
+    print("\n=== Task 2.1: Capabilities & Limitations Results Table ===")
+    print(format_ascii_table(res_headers, res_rows, max_col_width=40))
+    print("\n=== Task 2.2: Five Production Safeguards ===")
+    print(format_ascii_table(safe_headers, safe_rows, max_col_width=60))
+    print("\n=== Task 2.3: Hand Verification ===")
+    print(format_ascii_table(hv_headers, hv_rows, max_col_width=55))
+    return saved
 
 
 def main() -> None:
-    results, hand_math = run_lab()
+    parser = argparse.ArgumentParser(description="Task 2: Capabilities and Limitations Lab")
+    parser.add_argument(
+        "--export-only",
+        action="store_true",
+        help="Re-export CSV tables from existing outputs/task2_results.json without calling API.",
+    )
+    args = parser.parse_args()
+
     out_dir = Path(__file__).resolve().parent / "outputs"
     out_dir.mkdir(parents=True, exist_ok=True)
-
     json_path = out_dir / "task2_results.json"
-    json_path.write_text(
-        json.dumps({"model": DEFAULT_MODEL, "hand_math": hand_math, "results": results, "safeguards": SAFEGUARDS}, indent=2),
-        encoding="utf-8",
-    )
 
-    report = render_report(results, hand_math)
-    report_path = out_dir / "task2_report.md"
-    report_path.write_text(report, encoding="utf-8")
+    if args.export_only and json_path.exists():
+        cached = json.loads(json_path.read_text(encoding="utf-8"))
+        results = cached["results"]
+        hand_math = cached["hand_math"]
+    else:
+        results, hand_math = run_lab()
+        json_path.write_text(
+            json.dumps(
+                {
+                    "model": DEFAULT_MODEL,
+                    "hand_math": hand_math,
+                    "results": results,
+                    "safeguards": SAFEGUARDS,
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
 
-    print(f"\nSaved Task 2 results to: {report_path}")
+    saved = export_tables(results, hand_math, out_dir)
+    print("\nSaved Task 2 CSV tables:")
+    for p in saved:
+        print(f" - {p}")
 
 
 if __name__ == "__main__":

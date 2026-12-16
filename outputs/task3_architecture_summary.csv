@@ -1,0 +1,7 @@
+﻿Line,Explanation
+1,1. Encoder-only models (like BERT) use bidirectional self-attention so every token attends to both left and right context simultaneously.
+2,"2. That bidirectional visibility makes encoders ideal for understanding tasks such as classification, named-entity extraction, embeddings, and fill-mask."
+3,"3. Decoder-only models (like GPT) apply a causal mask that blocks future tokens, forcing each token to predict the next token left-to-right."
+4,"4. This autoregressive causal structure makes decoders naturally suited for open-ended text generation, chat, reasoning, and code completion."
+5,"5. Transformers replaced RNNs because RNNs process tokens sequentially one step at a time, preventing GPU parallelization and causing vanishing gradients over long sequences."
+6,6. Self-attention connects any two tokens in O(1) path length in parallel while sinusoidal or learned positional encodings preserve word order.

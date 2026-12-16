@@ -29,6 +29,8 @@ from transformers import (
     AutoTokenizer,
 )
 
+from table_utils import format_ascii_table, write_csv
+
 
 def softmax(x: np.ndarray, axis: int = -1) -> np.ndarray:
     """Numerically stable row-wise softmax."""
@@ -241,72 +243,59 @@ def main() -> None:
     gpt2_prompt = "Self-attention lets a language model focus on"
     gpt2_text = run_hf_gpt2_generation(gpt2_prompt)
 
-    # Build report
-    np.set_printoptions(precision=4, suppress=True)
-    report_lines = [
-        "# Task 3: Transformer Concepts in Code",
-        "",
-        "## 1. Single-Head Self-Attention (NumPy)",
-        "",
-        f"- Tokens: `{tokens}` (`seq_len={seq_len}`, `d_model={d_model}`)",
-        f"- Output shape: `{single_out.shape}`",
-        f"- Attention weights (4x4) row sums: `{row_sums.tolist()}` (all equal to 1.0)",
-        "",
-        "```text",
-        "Attention Weights (4x4):",
-        np.array2string(attn_weights, precision=4, suppress_small=True),
-        "```",
-        "",
-        "## 2. Multi-Head Self-Attention (2 Heads + Concatenation + W_O Projection)",
-        "",
-        f"- Head 1 shape: `{head_weights[0].shape}`, row sums: `{head_weights[0].sum(axis=-1).tolist()}`",
-        f"- Head 2 shape: `{head_weights[1].shape}`, row sums: `{head_weights[1].sum(axis=-1).tolist()}`",
-        f"- Concatenated shape: `{concat_out.shape}` -> Output after `W_O`: `{mha_out.shape}`",
-        "",
-        "```text",
-        "Head 1 Attention Weights (4x4):",
-        np.array2string(head_weights[0], precision=4, suppress_small=True),
-        "",
-        "Head 2 Attention Weights (4x4):",
-        np.array2string(head_weights[1], precision=4, suppress_small=True),
-        "```",
-        "",
-        "## 3. Sinusoidal Positional Encoding (10 Positions x 8 Dimensions)",
-        "",
-        f"- Saved plot to: `outputs/positional_encoding.png`",
-        "",
-        "```text",
-        np.array2string(pe, precision=4, suppress_small=True),
-        "```",
-        "",
-        "## 4. Hugging Face Examples: BERT (Encoder) & GPT-2 (Decoder)",
-        "",
-        f"### BERT Fill-Mask (`bert-base-uncased`)",
-        f"- Input: `{bert_sentence}`",
-        "- Top-5 Predictions:",
+    # Export structured CSV tables & print ASCII tables
+    sh_headers = ["Token", *tokens, "Row_Sum"]
+    sh_rows = [
+        [tokens[i], *[f"{v:.4f}" for v in attn_weights[i]], f"{row_sums[i]:.4f}"]
+        for i in range(seq_len)
     ]
-    for p in bert_preds:
-        report_lines.append(f"  - `{p['token']}` (score={p['score']:.4f}) -> {p['sequence']}")
+    sh_csv = write_csv(out_dir / "task3_single_head_attention.csv", sh_headers, sh_rows)
 
-    report_lines.extend(
-        [
-            "",
-            "### GPT-2 Text Generation (`gpt2`)",
-            f"- Prompt: `{gpt2_prompt}`",
-            f"- Generated: `{gpt2_text}`",
-            "",
-            "## 5. Encoder-Only vs Decoder-Only & Why Transformers Replaced RNNs (6 Lines)",
-            "",
-            *EXPLANATION_6_LINES,
-            "",
-        ]
-    )
+    mha_headers = ["Head", "Token", *tokens, "Row_Sum"]
+    mha_rows = []
+    for h_idx, hw in enumerate(head_weights, start=1):
+        h_sums = hw.sum(axis=-1)
+        for i in range(seq_len):
+            mha_rows.append([f"Head_{h_idx}", tokens[i], *[f"{v:.4f}" for v in hw[i]], f"{h_sums[i]:.4f}"])
+    mha_csv = write_csv(out_dir / "task3_multi_head_attention.csv", mha_headers, mha_rows)
 
-    report = "\n".join(report_lines)
-    report_path = out_dir / "task3_report.md"
-    report_path.write_text(report, encoding="utf-8")
-    print(report)
-    print(f"Saved Task 3 report to: {report_path}")
+    pe_headers = ["pos", *[f"dim_{d}" for d in range(pe.shape[1])]]
+    pe_rows = [[pos, *[f"{v:.4f}" for v in pe[pos]]] for pos in range(pe.shape[0])]
+    pe_csv = write_csv(out_dir / "task3_positional_encoding.csv", pe_headers, pe_rows)
+
+    hf_headers = ["Model", "Type", "Input", "Output", "Top_Score"]
+    hf_rows = [
+        ["bert-base-uncased", "Encoder-Only (Fill-Mask)", bert_sentence, p["sequence"], f"{p['token']} ({p['score']:.4f})"]
+        for p in bert_preds
+    ]
+    hf_rows.append(["gpt2", "Decoder-Only (Text-Gen)", gpt2_prompt, gpt2_text, "N/A"])
+    hf_csv = write_csv(out_dir / "task3_hf_examples.csv", hf_headers, hf_rows)
+
+    exp_headers = ["Line", "Explanation"]
+    exp_rows = [[idx, line] for idx, line in enumerate(EXPLANATION_6_LINES, start=1)]
+    exp_csv = write_csv(out_dir / "task3_architecture_summary.csv", exp_headers, exp_rows)
+
+    print("\n=== Task 3.1: Single-Head Self-Attention (4x4) ===")
+    print(format_ascii_table(sh_headers, sh_rows))
+    print(f"Output shape: {single_out.shape} | All row sums == 1.0")
+
+    print("\n=== Task 3.2: Multi-Head Attention (2 Heads + W_O Projection) ===")
+    print(format_ascii_table(mha_headers, mha_rows))
+    print(f"Concat shape: {concat_out.shape} -> Projected shape: {mha_out.shape}")
+
+    print("\n=== Task 3.3: Sinusoidal Positional Encoding (10 x 8) ===")
+    print(format_ascii_table(pe_headers, pe_rows))
+    print(f"Plot saved: {plot_path}")
+
+    print("\n=== Task 3.4: Hugging Face BERT & GPT-2 ===")
+    print(format_ascii_table(hf_headers, hf_rows, max_col_width=45))
+
+    print("\n=== Task 3.5: Encoder vs Decoder & Why Transformers Replaced RNNs (6 Lines) ===")
+    print(format_ascii_table(exp_headers, exp_rows, max_col_width=90))
+
+    print("\nSaved Task 3 CSV tables:")
+    for p in [sh_csv, mha_csv, pe_csv, hf_csv, exp_csv]:
+        print(f" - {p}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,9 @@
+﻿Model,Type,Input,Output,Top_Score
+bert-base-uncased,Encoder-Only (Fill-Mask),Transformers replaced recurrent networks because attention processes tokens in [MASK].,Transformers replaced recurrent networks because attention processes tokens in time.,time (0.1177)
+bert-base-uncased,Encoder-Only (Fill-Mask),Transformers replaced recurrent networks because attention processes tokens in [MASK].,Transformers replaced recurrent networks because attention processes tokens in memory.,memory (0.0642)
+bert-base-uncased,Encoder-Only (Fill-Mask),Transformers replaced recurrent networks because attention processes tokens in [MASK].,Transformers replaced recurrent networks because attention processes tokens in parallel.,parallel (0.0336)
+bert-base-uncased,Encoder-Only (Fill-Mask),Transformers replaced recurrent networks because attention processes tokens in [MASK].,Transformers replaced recurrent networks because attention processes tokens in space.,space (0.0275)
+bert-base-uncased,Encoder-Only (Fill-Mask),Transformers replaced recurrent networks because attention processes tokens in [MASK].,Transformers replaced recurrent networks because attention processes tokens in networks.,networks (0.0274)
+gpt2,Decoder-Only (Text-Gen),Self-attention lets a language model focus on,"Self-attention lets a language model focus on what's important to the reader.
+
+When you are trying to make a new language model, it's important to be able to use the language",N/A

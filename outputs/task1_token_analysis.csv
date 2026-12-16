@@ -1,0 +1,6 @@
+﻿Text Sample,Characters,Words,Tokens,Words_Per_Token,Tokens_Per_Word,Fits_8k,Max_Copies_8k,Fits_128k,Max_Copies_128k
+1. Sentence (English),93,13,16,0.8125,1.23,Yes,512,Yes,8192
+2. Paragraph (English),563,72,88,0.8182,1.22,Yes,93,Yes,1489
+3. Page (~1 page prose),2760,352,455,0.7736,1.29,Yes,18,Yes,288
+4. JSON payload,531,51,178,0.2865,3.49,Yes,46,Yes,736
+5. Tamil sentence,77,8,103,0.0777,12.88,Yes,79,Yes,1272

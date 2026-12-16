@@ -18,6 +18,7 @@ Outputs results to outputs/task4_results.json and outputs/task4_report.md.
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 from pathlib import Path
@@ -25,6 +26,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field, ValidationError
 
 from llm_client import DEFAULT_MODEL, generate_text
+from table_utils import format_ascii_table, write_csv
 
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -417,179 +419,218 @@ def evaluate_bad_prompt_rewrites() -> list[dict]:
     return comparisons
 
 
-def sanitize(text: str, limit: int = 180) -> str:
-    flat = " ".join(text.replace("|", "/").split())
-    return flat[:limit] + ("..." if len(flat) > limit else "")
-
-
-def render_report(
+def export_tables(
     ticket_eval: dict,
     cot_eval: dict,
     sampling_eval: dict,
     extraction_eval: dict,
     rewrites: list[dict],
-) -> str:
-    lines: list[str] = [
-        "# Task 4: Prompt Engineering Toolkit",
-        "",
-        f"**Model Tested:** `{DEFAULT_MODEL}`",
-        "",
-        "## 1. Golden Set Ticket Classification (`temperature=0.0`, N=15)",
-        "",
-        "| Prompt Version | File | Category Acc | Priority Acc | Joint Exact Match | Strict JSON Compliance |",
-        "| :--- | :--- | :---: | :---: | :---: | :---: |",
-    ]
+) -> list[Path]:
+    """Export all Task 4 evaluation results to structured CSV tables."""
+    saved: list[Path] = []
     file_map = {
         "v1_basic": "prompts/v1_basic.txt",
         "v2_structured": "prompts/v2_structured.txt",
         "v3_few_shot": "prompts/v3_few_shot.txt",
     }
+
+    # 1a. Ticket accuracy summary table
+    t_acc_headers = [
+        "Prompt_Version",
+        "File",
+        "Category_Correct",
+        "Priority_Correct",
+        "Joint_Exact_Match",
+        "Total",
+        "Joint_Accuracy_Pct",
+        "Strict_JSON_Compliance",
+    ]
+    t_acc_rows = []
+    t_pred_headers = ["Prompt_Version", "Ticket_ID", "Expected", "Predicted", "Joint_Match", "Strict_JSON"]
+    t_pred_rows = []
     for key in ["v1_basic", "v2_structured", "v3_few_shot"]:
         s = ticket_eval[key]
-        lines.append(
-            f"| `{key}` | `{file_map[key]}` | {s['category_correct']}/{s['total']} | "
-            f"{s['priority_correct']}/{s['total']} | **{s['joint_correct']}/{s['total']} ({s['joint_accuracy_pct']}%)** | "
-            f"{s['strict_json_count']}/{s['total']} |"
-        )
-
-    lines.extend(["", "### Ticket Mismatches & Edge Cases", ""])
-    for key in ["v1_basic", "v2_structured", "v3_few_shot"]:
-        misses = [r for r in ticket_eval[key]["rows"] if not r["joint_match"]]
-        lines.append(f"- **`{key}` mismatches ({len(misses)}):** " + (
-            ", ".join(f"{m['id']} (expected `{m['expected']}`, got `{m['predicted']}`)" for m in misses)
-            if misses else "None (100% exact match)"
-        ))
-
-    lines.extend(
-        [
-            "",
-            "## 2. Chain-of-Thought Evaluation (5 Word Problems, `temperature=0.0`)",
-            "",
-            f"- **Without CoT (Direct numeric answer):** **{cot_eval['direct']['correct']}/5**",
-            f"- **With CoT ('Think step by step'):** **{cot_eval['cot']['correct']}/5**",
-            "",
-            "| Problem | Expected | Direct Answer | Direct OK? | CoT Answer | CoT OK? |",
-            "| :--- | ---: | ---: | :---: | ---: | :---: |",
-        ]
-    )
-    for d, c in zip(cot_eval["direct"]["items"], cot_eval["cot"]["items"]):
-        lines.append(
-            f"| {d['id']} | {d['expected']:g} | {d['predicted']} | {'Yes' if d['correct'] else 'No'} | "
-            f"{c['predicted']} | {'Yes' if c['correct'] else 'No'} |"
-        )
-
-    lines.extend(
-        [
-            "",
-            "## 3. Sampling Comparison: Temperature (0, 0.7, 1.2) & Top-P (0.3 vs 0.95)",
-            "",
-            f"**Prompt:** `{sampling_eval['prompt']}`",
-            "",
-            "| Setting | Temperature | Top-P | Unique Outputs (/5) | Unique Vocabulary Words | Sample Output #1 |",
-            "| :--- | :---: | :---: | :---: | :---: | :--- |",
-        ]
-    )
-    for label, info in sampling_eval["runs"].items():
-        p = info["params"]
-        lines.append(
-            f"| `{label}` | {p['temperature']} | {p['top_p']} | **{info['unique_outputs']}/5** | "
-            f"{info['unique_word_count']} | {sanitize(info['outputs'][0], 140)} |"
-        )
-
-    lines.extend(
-        [
-            "",
-            "## 4. Structured Resume Extraction & Pydantic Validation (N=5)",
-            "",
-            f"- **Without JSON Mode (Plain Prompt):** **{extraction_eval['plain_invalid_count']}/5 invalid** "
-            f"(strict `json.loads` + Pydantic), exact `years_experience` matches: {extraction_eval['plain_exact_years_count']}/5",
-            f"- **With JSON Mode (`response_mime_type='application/json'` + `response_schema`):** "
-            f"**{extraction_eval['json_mode_invalid_count']}/5 invalid**, exact `years_experience` matches: {extraction_eval['json_mode_exact_years_count']}/5",
-            "",
-            "| Resume | Plain Valid? | Plain Error / Note | JSON Mode Valid? | JSON Mode Extracted Output |",
-            "| :--- | :---: | :--- | :---: | :--- |",
-        ]
-    )
-    for pr, jr in zip(extraction_eval["plain_results"], extraction_eval["json_mode_results"]):
-        lines.append(
-            f"| {pr['id']} | {'Yes' if pr['valid'] else 'No'} | "
-            f"{sanitize(pr['error'] or 'Valid JSON', 100)} | "
-            f"{'Yes' if jr['valid'] else 'No'} | {sanitize(jr['raw'], 150)} |"
-        )
-
-    lines.extend(["", "## 5. Three Deliberately Bad Prompts Rewritten & Improved", ""])
-    for rw in rewrites:
-        lines.extend(
+        t_acc_rows.append(
             [
-                f"### {rw['title']}",
-                f"- **Why the rewrite improves output:** {rw['why_better']}",
-                f"- **Bad Prompt:** `{rw['bad_prompt']}`",
-                "- **Bad Output:**",
-                "```text",
-                rw["bad_output"],
-                "```",
-                "- **Rewritten Prompt:**",
-                "```text",
-                rw["good_prompt"],
-                "```",
-                "- **Improved Output:**",
-                "```text",
-                rw["good_output"],
-                "```",
-                "",
+                key,
+                file_map[key],
+                s["category_correct"],
+                s["priority_correct"],
+                s["joint_correct"],
+                s["total"],
+                s["joint_accuracy_pct"],
+                f"{s['strict_json_count']}/{s['total']}",
             ]
         )
-    return "\n".join(lines)
+        for r in s["rows"]:
+            t_pred_rows.append([key, r["id"], r["expected"], r["predicted"], r["joint_match"], r["strict_json"]])
+
+    saved.append(write_csv(OUT_DIR / "task4_ticket_accuracy.csv", t_acc_headers, t_acc_rows))
+    saved.append(write_csv(OUT_DIR / "task4_ticket_predictions.csv", t_pred_headers, t_pred_rows))
+
+    # 2. Chain-of-Thought table
+    cot_headers = ["Problem_ID", "Expected", "Direct_Answer", "Direct_Correct", "CoT_Answer", "CoT_Correct"]
+    cot_rows = [
+        [d["id"], d["expected"], d["predicted"], d["correct"], c["predicted"], c["correct"]]
+        for d, c in zip(cot_eval["direct"]["items"], cot_eval["cot"]["items"])
+    ]
+    saved.append(write_csv(OUT_DIR / "task4_cot_comparison.csv", cot_headers, cot_rows))
+
+    # 3. Sampling table
+    samp_headers = [
+        "Setting",
+        "Temperature",
+        "Top_P",
+        "Unique_Outputs_of_5",
+        "Unique_Vocab_Words",
+        "Run_1",
+        "Run_2",
+        "Run_3",
+        "Run_4",
+        "Run_5",
+    ]
+    samp_rows = []
+    for label, info in sampling_eval["runs"].items():
+        p = info["params"]
+        samp_rows.append(
+            [
+                label,
+                p["temperature"],
+                p["top_p"],
+                info["unique_outputs"],
+                info["unique_word_count"],
+                *[" ".join(o.split()) for o in info["outputs"]],
+            ]
+        )
+    saved.append(write_csv(OUT_DIR / "task4_sampling_comparison.csv", samp_headers, samp_rows))
+
+    # 4. Resume extraction table
+    resumes = json.loads((DATA_DIR / "golden_resumes.json").read_text(encoding="utf-8"))
+    ext_headers = [
+        "Resume_ID",
+        "Plain_Valid",
+        "Plain_Error",
+        "JSON_Mode_Valid",
+        "Extracted_Name",
+        "Extracted_Skills",
+        "Extracted_Years_Experience",
+        "Expected_Years_Experience",
+    ]
+    ext_rows = []
+    for pr, jr, gold in zip(
+        extraction_eval["plain_results"],
+        extraction_eval["json_mode_results"],
+        resumes,
+    ):
+        parsed = jr["parsed"] or {}
+        ext_rows.append(
+            [
+                pr["id"],
+                "Yes" if pr["valid"] else "No",
+                pr["error"] or "Valid",
+                "Yes" if jr["valid"] else "No",
+                parsed.get("name", ""),
+                ", ".join(parsed.get("skills", [])),
+                parsed.get("years_experience", ""),
+                gold["expected"]["years_experience"],
+            ]
+        )
+    saved.append(write_csv(OUT_DIR / "task4_resume_extraction.csv", ext_headers, ext_rows))
+
+    # 5. Prompt rewrites table
+    rw_headers = ["Case", "Bad_Prompt", "Bad_Output", "Rewritten_Prompt", "Improved_Output", "Why_Better"]
+    rw_rows = [
+        [
+            rw["title"],
+            rw["bad_prompt"],
+            " ".join(rw["bad_output"].split()),
+            " ".join(rw["good_prompt"].split()),
+            " ".join(rw["good_output"].split()),
+            rw["why_better"],
+        ]
+        for rw in rewrites
+    ]
+    saved.append(write_csv(OUT_DIR / "task4_prompt_rewrites.csv", rw_headers, rw_rows))
+
+    print("\n=== Task 4.1: Ticket Classification Accuracy (N=15, temp=0.0) ===")
+    print(format_ascii_table(t_acc_headers, t_acc_rows))
+    print("\n=== Task 4.2: Chain-of-Thought Evaluation (N=5, temp=0.0) ===")
+    print(format_ascii_table(cot_headers, cot_rows))
+    print("\n=== Task 4.3: Sampling Comparison (5 runs each) ===")
+    print(format_ascii_table(samp_headers[:6], [r[:6] for r in samp_rows], max_col_width=40))
+    print("\n=== Task 4.4: Structured Resume Extraction (N=5) ===")
+    print(format_ascii_table(ext_headers, ext_rows, max_col_width=32))
+    print("\n=== Task 4.5: Bad Prompt Rewrites ===")
+    print(format_ascii_table(["Case", "Bad_Prompt", "Why_Better"], [[r[0], r[1], r[5]] for r in rw_rows], max_col_width=50))
+    return saved
 
 
 def main() -> None:
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    ckpt_path = OUT_DIR / "task4_checkpoint.json"
-    ckpt: dict = {}
-    if ckpt_path.exists():
-        ckpt = json.loads(ckpt_path.read_text(encoding="utf-8"))
-
-    def save_ckpt() -> None:
-        ckpt_path.write_text(json.dumps(ckpt, indent=2), encoding="utf-8")
-
-    if "ticket_classification" not in ckpt:
-        ckpt["ticket_classification"] = evaluate_ticket_prompts()
-        save_ckpt()
-    if "chain_of_thought" not in ckpt:
-        ckpt["chain_of_thought"] = evaluate_cot()
-        save_ckpt()
-    if "sampling" not in ckpt:
-        ckpt["sampling"] = evaluate_sampling()
-        save_ckpt()
-    if "structured_extraction" not in ckpt:
-        ckpt["structured_extraction"] = evaluate_structured_extraction()
-        save_ckpt()
-    if "prompt_rewrites" not in ckpt:
-        ckpt["prompt_rewrites"] = evaluate_bad_prompt_rewrites()
-        save_ckpt()
-
-    ticket_eval = ckpt["ticket_classification"]
-    cot_eval = ckpt["chain_of_thought"]
-    sampling_eval = ckpt["sampling"]
-    extraction_eval = ckpt["structured_extraction"]
-    rewrites = ckpt["prompt_rewrites"]
-
-    payload = {
-        "model": DEFAULT_MODEL,
-        "ticket_classification": ticket_eval,
-        "chain_of_thought": cot_eval,
-        "sampling": sampling_eval,
-        "structured_extraction": extraction_eval,
-        "prompt_rewrites": rewrites,
-    }
-    (OUT_DIR / "task4_results.json").write_text(
-        json.dumps(payload, indent=2), encoding="utf-8"
+    parser = argparse.ArgumentParser(description="Task 4: Prompt Engineering Toolkit")
+    parser.add_argument(
+        "--export-only",
+        action="store_true",
+        help="Re-export CSV tables from existing outputs/task4_results.json without calling API.",
     )
-    report = render_report(ticket_eval, cot_eval, sampling_eval, extraction_eval, rewrites)
-    (OUT_DIR / "task4_report.md").write_text(report, encoding="utf-8")
-    if ckpt_path.exists():
-        ckpt_path.unlink()
-    print(f"\nSaved Task 4 report to: {OUT_DIR / 'task4_report.md'}")
+    args = parser.parse_args()
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    results_json_path = OUT_DIR / "task4_results.json"
+
+    if args.export_only and results_json_path.exists():
+        payload = json.loads(results_json_path.read_text(encoding="utf-8"))
+        ticket_eval = payload["ticket_classification"]
+        cot_eval = payload["chain_of_thought"]
+        sampling_eval = payload["sampling"]
+        extraction_eval = payload["structured_extraction"]
+        rewrites = payload["prompt_rewrites"]
+    else:
+        ckpt_path = OUT_DIR / "task4_checkpoint.json"
+        ckpt: dict = {}
+        if ckpt_path.exists():
+            ckpt = json.loads(ckpt_path.read_text(encoding="utf-8"))
+
+        def save_ckpt() -> None:
+            ckpt_path.write_text(json.dumps(ckpt, indent=2), encoding="utf-8")
+
+        if "ticket_classification" not in ckpt:
+            ckpt["ticket_classification"] = evaluate_ticket_prompts()
+            save_ckpt()
+        if "chain_of_thought" not in ckpt:
+            ckpt["chain_of_thought"] = evaluate_cot()
+            save_ckpt()
+        if "sampling" not in ckpt:
+            ckpt["sampling"] = evaluate_sampling()
+            save_ckpt()
+        if "structured_extraction" not in ckpt:
+            ckpt["structured_extraction"] = evaluate_structured_extraction()
+            save_ckpt()
+        if "prompt_rewrites" not in ckpt:
+            ckpt["prompt_rewrites"] = evaluate_bad_prompt_rewrites()
+            save_ckpt()
+
+        ticket_eval = ckpt["ticket_classification"]
+        cot_eval = ckpt["chain_of_thought"]
+        sampling_eval = ckpt["sampling"]
+        extraction_eval = ckpt["structured_extraction"]
+        rewrites = ckpt["prompt_rewrites"]
+
+        payload = {
+            "model": DEFAULT_MODEL,
+            "ticket_classification": ticket_eval,
+            "chain_of_thought": cot_eval,
+            "sampling": sampling_eval,
+            "structured_extraction": extraction_eval,
+            "prompt_rewrites": rewrites,
+        }
+        results_json_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        if ckpt_path.exists():
+            ckpt_path.unlink()
+
+    saved = export_tables(ticket_eval, cot_eval, sampling_eval, extraction_eval, rewrites)
+    print("\nSaved Task 4 CSV tables:")
+    for p in saved:
+        print(f" - {p}")
 
 
 if __name__ == "__main__":

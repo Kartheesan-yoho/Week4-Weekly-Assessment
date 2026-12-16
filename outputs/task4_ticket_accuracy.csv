@@ -1,0 +1,4 @@
+﻿Prompt_Version,File,Category_Correct,Priority_Correct,Joint_Exact_Match,Total,Joint_Accuracy_Pct,Strict_JSON_Compliance
+v1_basic,prompts/v1_basic.txt,13,11,10,15,66.7,0/15
+v2_structured,prompts/v2_structured.txt,15,15,15,15,100.0,15/15
+v3_few_shot,prompts/v3_few_shot.txt,15,15,15,15,100.0,15/15
