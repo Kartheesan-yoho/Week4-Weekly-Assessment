@@ -1,0 +1,47 @@
+[
+  {
+    "id": "R01",
+    "paragraph": "Priya Sharma is a senior backend engineer with 6 years of industry experience designing distributed APIs using Python, FastAPI, PostgreSQL, and Docker.",
+    "expected": {
+      "name": "Priya Sharma",
+      "skills": ["Python", "FastAPI", "PostgreSQL", "Docker"],
+      "years_experience": 6.0
+    }
+  },
+  {
+    "id": "R02",
+    "paragraph": "Rohan Mehta (rohan.mehta@example.com) brings 3.5 years of frontend and cloud delivery experience across React, TypeScript, GraphQL, and AWS Lambda.",
+    "expected": {
+      "name": "Rohan Mehta",
+      "skills": ["React", "TypeScript", "GraphQL", "AWS Lambda"],
+      "years_experience": 3.5
+    }
+  },
+  {
+    "id": "R03",
+    "paragraph": "Ananya Iyer worked for 4 years as a Data Scientist at FinCore Analytics and previously spent 2 years as an ML Engineer at RetailPulse, specializing in PyTorch, scikit-learn, SQL, and Airflow.",
+    "expected": {
+      "name": "Ananya Iyer",
+      "skills": ["PyTorch", "scikit-learn", "SQL", "Airflow"],
+      "years_experience": 6.0
+    }
+  },
+  {
+    "id": "R04",
+    "paragraph": "Karthik Rajan | Certified Kubernetes Administrator | Marathon runner. Over the past 8 years, Karthik has led platform reliability teams using Kubernetes, Terraform, Go, and Prometheus.",
+    "expected": {
+      "name": "Karthik Rajan",
+      "skills": ["Kubernetes", "Terraform", "Go", "Prometheus"],
+      "years_experience": 8.0
+    }
+  },
+  {
+    "id": "R05",
+    "paragraph": "Meera Krishnan recently completed 18 months as a full-stack software developer building fintech portals with Java, Spring Boot, MySQL, and Redis.",
+    "expected": {
+      "name": "Meera Krishnan",
+      "skills": ["Java", "Spring Boot", "MySQL", "Redis"],
+      "years_experience": 1.5
+    }
+  }
+]

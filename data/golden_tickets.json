@@ -1,0 +1,92 @@
+[
+  {
+    "id": "T01",
+    "text": "I was charged twice ($49.00 x 2) on invoice #INV-8821 for my monthly subscription. Please refund the duplicate charge.",
+    "category": "Billing",
+    "priority": "High"
+  },
+  {
+    "id": "T02",
+    "text": "Can you update the billing address on future PDF invoices to our new Austin office?",
+    "category": "Billing",
+    "priority": "Low"
+  },
+  {
+    "id": "T03",
+    "text": "Our annual enterprise renewal quote shows 50 seats instead of 40 seats. Our renewal date is in 5 days.",
+    "category": "Billing",
+    "priority": "Medium"
+  },
+  {
+    "id": "T04",
+    "text": "Our corporate credit card expired last night and now our payment failed, blocking checkout for our team. Please send a payment link ASAP.",
+    "category": "Billing",
+    "priority": "High"
+  },
+  {
+    "id": "T05",
+    "text": "Where can I download last quarter's tax receipts for accounting reconciliation?",
+    "category": "Billing",
+    "priority": "Low"
+  },
+  {
+    "id": "T06",
+    "text": "Production webhook deliveries are failing with HTTP 502 Bad Gateway across all endpoints for the past 15 minutes.",
+    "category": "Technical",
+    "priority": "High"
+  },
+  {
+    "id": "T07",
+    "text": "The CSV export button on the analytics dashboard throws a timeout error whenever more than 10,000 rows are selected.",
+    "category": "Technical",
+    "priority": "Medium"
+  },
+  {
+    "id": "T08",
+    "text": "Minor UI glitch: the tooltip on the dark-mode settings toggle overlaps slightly with the border on Safari.",
+    "category": "Technical",
+    "priority": "Low"
+  },
+  {
+    "id": "T09",
+    "text": "Our Python SDK started raising SSLHandshakeError immediately after upgrading from v2.3 to v2.4.",
+    "category": "Technical",
+    "priority": "High"
+  },
+  {
+    "id": "T10",
+    "text": "Search autocomplete takes around 3 seconds to show suggestions in the project dropdown; not blocking work, just sluggish.",
+    "category": "Technical",
+    "priority": "Medium"
+  },
+  {
+    "id": "T11",
+    "text": "My 2FA authenticator app was lost with my old phone and I cannot sign in to my admin account right now.",
+    "category": "Account",
+    "priority": "High"
+  },
+  {
+    "id": "T12",
+    "text": "Please transfer workspace ownership from alex@acme.com to priya@acme.com before Alex leaves next Friday.",
+    "category": "Account",
+    "priority": "Medium"
+  },
+  {
+    "id": "T13",
+    "text": "I would like to update my display name and email notification preferences in my profile.",
+    "category": "Account",
+    "priority": "Low"
+  },
+  {
+    "id": "T14",
+    "text": "Six newly invited engineers are still stuck in Pending Invite status and need SSO role access before today's onboarding session.",
+    "category": "Account",
+    "priority": "Medium"
+  },
+  {
+    "id": "T15",
+    "text": "An unauthorized login alert appeared from an unknown IP and we suspect our admin account credentials were compromised.",
+    "category": "Account",
+    "priority": "High"
+  }
+]

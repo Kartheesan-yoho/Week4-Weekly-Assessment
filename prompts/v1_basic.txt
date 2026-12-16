@@ -1,0 +1,4 @@
+Classify the following customer support ticket into a category and priority.
+
+Ticket:
+{ticket_text}

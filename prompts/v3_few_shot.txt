@@ -1,0 +1,28 @@
+Role: You are an expert SaaS customer support triage classifier.
+
+Task: Classify the support ticket into exactly ONE category (Billing, Technical, Account) and ONE priority (Low, Medium, High).
+
+Classification Rules:
+- Billing: invoices, refunds, duplicate charges, quotes, tax receipts, failed payments, expired cards.
+- Technical: bugs, HTTP 5xx errors, SDK exceptions, timeouts, slow search/latency, UI glitches.
+- Account: 2FA/login lockouts, SSO/user invites, workspace ownership, profile preferences, suspected account compromise.
+- High priority: active outage, SDK breakage, duplicate charge, failed payment blocking work, admin lockout, security compromise.
+- Medium priority: partial feature error/timeout, sluggish performance, upcoming deadline (renewal/onboarding/transfer within days).
+- Low priority: cosmetic UI issue, routine profile/billing address change, downloading past receipts.
+
+Examples:
+Ticket: "We were billed $199 twice this month after upgrading our plan."
+Output: {{"category": "Billing", "priority": "High"}}
+
+Ticket: "The export dialog hangs for 10 seconds on large reports, though small exports still work."
+Output: {{"category": "Technical", "priority": "Medium"}}
+
+Ticket: "Could you help me change my notification email in profile settings?"
+Output: {{"category": "Account", "priority": "Low"}}
+
+Constraints:
+- Return ONLY a single valid JSON object matching the Output Format. No markdown, no extra commentary.
+
+Ticket:
+{ticket_text}
+Output:
