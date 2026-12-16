@@ -8,6 +8,7 @@ Includes lightweight retry logic for transient rate limits.
 from __future__ import annotations
 
 import os
+import re
 import time
 from pathlib import Path
 
@@ -38,6 +39,8 @@ def _load_env() -> None:
 _load_env()
 
 DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+_LAST_CALL_TS: float = 0.0
+DEFAULT_MIN_INTERVAL_SECONDS = float(os.environ.get("GEMINI_MIN_INTERVAL_SECONDS", "4.2"))
 
 
 def get_client() -> genai.Client:
@@ -60,9 +63,11 @@ def generate_text(
     max_output_tokens: int = 1024,
     response_mime_type: str | None = None,
     response_schema: type | None = None,
-    max_retries: int = 3,
+    max_retries: int = 5,
+    min_interval_seconds: float = DEFAULT_MIN_INTERVAL_SECONDS,
 ) -> str:
-    """Call Gemini generate_content with optional sampling and structured output settings."""
+    """Call Gemini generate_content with rate-limit pacing and retry logic."""
+    global _LAST_CALL_TS
     client = get_client()
 
     config_kwargs: dict = {
@@ -82,7 +87,11 @@ def generate_text(
 
     last_err: Exception | None = None
     for attempt in range(max_retries):
+        elapsed = time.monotonic() - _LAST_CALL_TS
+        if elapsed < min_interval_seconds:
+            time.sleep(min_interval_seconds - elapsed)
         try:
+            _LAST_CALL_TS = time.monotonic()
             response = client.models.generate_content(
                 model=model,
                 contents=prompt,
@@ -92,5 +101,13 @@ def generate_text(
         except Exception as exc:  # noqa: BLE001
             last_err = exc
             if attempt < max_retries - 1:
-                time.sleep(1.5 * (2**attempt))
+                msg = str(exc)
+                delay_match = re.search(r"retry in (\d+(?:\.\d+)?)s", msg, re.IGNORECASE)
+                if delay_match:
+                    wait_s = float(delay_match.group(1)) + 2.0
+                elif "429" in msg or "RESOURCE_EXHAUSTED" in msg:
+                    wait_s = 62.0
+                else:
+                    wait_s = 2.0 * (2**attempt)
+                time.sleep(wait_s)
     raise RuntimeError(f"Gemini API call failed after {max_retries} attempts: {last_err}") from last_err
