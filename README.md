@@ -30,20 +30,7 @@ Week4_Weekly Assessment/
     ├── task2_results_table.csv        # Task 2: Test | Prompt | Result | Rating table
     ├── task2_safeguards.csv           # Task 2: 5 business safeguards table
     ├── task2_hand_verification.csv    # Task 2: Hand-verified arithmetic & logic check
-    ├── task2_results.json             # Raw Task 2 responses and hand math verification
-    ├── positional_encoding.png        # Task 3: 10x8 sinusoidal positional encoding heatmap & wave plot
-    ├── task3_single_head_attention.csv# Task 3: 4x4 single-head attention weights + row sums
-    ├── task3_multi_head_attention.csv # Task 3: 2-head attention weights + row sums
-    ├── task3_positional_encoding.csv  # Task 3: 10x8 sinusoidal positional encoding values
-    ├── task3_hf_examples.csv          # Task 3: BERT fill-mask & GPT-2 generation outputs
-    ├── task3_architecture_summary.csv # Task 3: 6-line encoder vs decoder & RNN comparison
-    ├── task4_ticket_accuracy.csv      # Task 4: v1/v2/v3 accuracy comparison
-    ├── task4_ticket_predictions.csv   # Task 4: Per-ticket predictions across v1/v2/v3
-    ├── task4_cot_comparison.csv       # Task 4: Direct vs Chain-of-Thought on 5 word problems
-    ├── task4_sampling_comparison.csv  # Task 4: Temp (0, 0.7, 1.2) & top-p (0.3 vs 0.95) runs
-    ├── task4_resume_extraction.csv    # Task 4: Plain vs JSON mode Pydantic validation
-    ├── task4_prompt_rewrites.csv      # Task 4: 3 bad prompts vs rewritten prompts
-    └── task4_results.json             # Raw Task 4 metrics and model outputs
+    └── positional_encoding.png        # Task 3: 10x8 sinusoidal positional encoding heatmap & wave plot
 ```
 
 ## Setup & Execution

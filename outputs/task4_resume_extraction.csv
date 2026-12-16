@@ -1,6 +1,0 @@
-﻿Resume_ID,Plain_Valid,Plain_Error,JSON_Mode_Valid,Extracted_Name,Extracted_Skills,Extracted_Years_Experience,Expected_Years_Experience
-R01,No,JSONDecodeError: Expecting value: line 1 column 1 (char 0),Yes,Priya Sharma,"Python, FastAPI, PostgreSQL, Docker",6.0,6.0
-R02,No,JSONDecodeError: Expecting value: line 1 column 1 (char 0),Yes,Rohan Mehta,"React, TypeScript, GraphQL, AWS Lambda",3.5,3.5
-R03,No,JSONDecodeError: Expecting value: line 1 column 1 (char 0),Yes,Ananya Iyer,"PyTorch, scikit-learn, SQL, Airflow",6.0,6.0
-R04,No,JSONDecodeError: Expecting value: line 1 column 1 (char 0),Yes,Karthik Rajan,"Kubernetes, Terraform, Go, Prometheus",8.0,8.0
-R05,No,JSONDecodeError: Expecting value: line 1 column 1 (char 0),Yes,Meera Krishnan,"Java, Spring Boot, MySQL, Redis",1.5,1.5

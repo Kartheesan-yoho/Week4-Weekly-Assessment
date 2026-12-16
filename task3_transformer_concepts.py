@@ -29,7 +29,7 @@ from transformers import (
     AutoTokenizer,
 )
 
-from table_utils import format_ascii_table, write_csv
+from table_utils import format_ascii_table
 
 
 def softmax(x: np.ndarray, axis: int = -1) -> np.ndarray:
@@ -243,13 +243,12 @@ def main() -> None:
     gpt2_prompt = "Self-attention lets a language model focus on"
     gpt2_text = run_hf_gpt2_generation(gpt2_prompt)
 
-    # Export structured CSV tables & print ASCII tables
+    # Print formatted tables to stdout (plot saved to outputs/positional_encoding.png)
     sh_headers = ["Token", *tokens, "Row_Sum"]
     sh_rows = [
         [tokens[i], *[f"{v:.4f}" for v in attn_weights[i]], f"{row_sums[i]:.4f}"]
         for i in range(seq_len)
     ]
-    sh_csv = write_csv(out_dir / "task3_single_head_attention.csv", sh_headers, sh_rows)
 
     mha_headers = ["Head", "Token", *tokens, "Row_Sum"]
     mha_rows = []
@@ -257,11 +256,9 @@ def main() -> None:
         h_sums = hw.sum(axis=-1)
         for i in range(seq_len):
             mha_rows.append([f"Head_{h_idx}", tokens[i], *[f"{v:.4f}" for v in hw[i]], f"{h_sums[i]:.4f}"])
-    mha_csv = write_csv(out_dir / "task3_multi_head_attention.csv", mha_headers, mha_rows)
 
     pe_headers = ["pos", *[f"dim_{d}" for d in range(pe.shape[1])]]
     pe_rows = [[pos, *[f"{v:.4f}" for v in pe[pos]]] for pos in range(pe.shape[0])]
-    pe_csv = write_csv(out_dir / "task3_positional_encoding.csv", pe_headers, pe_rows)
 
     hf_headers = ["Model", "Type", "Input", "Output", "Top_Score"]
     hf_rows = [
@@ -269,11 +266,9 @@ def main() -> None:
         for p in bert_preds
     ]
     hf_rows.append(["gpt2", "Decoder-Only (Text-Gen)", gpt2_prompt, gpt2_text, "N/A"])
-    hf_csv = write_csv(out_dir / "task3_hf_examples.csv", hf_headers, hf_rows)
 
     exp_headers = ["Line", "Explanation"]
     exp_rows = [[idx, line] for idx, line in enumerate(EXPLANATION_6_LINES, start=1)]
-    exp_csv = write_csv(out_dir / "task3_architecture_summary.csv", exp_headers, exp_rows)
 
     print("\n=== Task 3.1: Single-Head Self-Attention (4x4) ===")
     print(format_ascii_table(sh_headers, sh_rows))
@@ -292,10 +287,6 @@ def main() -> None:
 
     print("\n=== Task 3.5: Encoder vs Decoder & Why Transformers Replaced RNNs (6 Lines) ===")
     print(format_ascii_table(exp_headers, exp_rows, max_col_width=90))
-
-    print("\nSaved Task 3 CSV tables:")
-    for p in [sh_csv, mha_csv, pe_csv, hf_csv, exp_csv]:
-        print(f" - {p}")
 
 
 if __name__ == "__main__":

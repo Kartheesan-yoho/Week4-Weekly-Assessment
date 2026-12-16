@@ -13,7 +13,6 @@ Saves full outputs to outputs/task2_results.json and outputs/task2_report.md.
 
 from __future__ import annotations
 
-import argparse
 import json
 from pathlib import Path
 
@@ -327,37 +326,9 @@ def export_tables(results: list[dict], hand_math: dict, out_dir: Path) -> list[P
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Task 2: Capabilities and Limitations Lab")
-    parser.add_argument(
-        "--export-only",
-        action="store_true",
-        help="Re-export CSV tables from existing outputs/task2_results.json without calling API.",
-    )
-    args = parser.parse_args()
-
     out_dir = Path(__file__).resolve().parent / "outputs"
     out_dir.mkdir(parents=True, exist_ok=True)
-    json_path = out_dir / "task2_results.json"
-
-    if args.export_only and json_path.exists():
-        cached = json.loads(json_path.read_text(encoding="utf-8"))
-        results = cached["results"]
-        hand_math = cached["hand_math"]
-    else:
-        results, hand_math = run_lab()
-        json_path.write_text(
-            json.dumps(
-                {
-                    "model": DEFAULT_MODEL,
-                    "hand_math": hand_math,
-                    "results": results,
-                    "safeguards": SAFEGUARDS,
-                },
-                indent=2,
-            ),
-            encoding="utf-8",
-        )
-
+    results, hand_math = run_lab()
     saved = export_tables(results, hand_math, out_dir)
     print("\nSaved Task 2 CSV tables:")
     for p in saved:
