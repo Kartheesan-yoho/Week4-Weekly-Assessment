@@ -123,8 +123,10 @@ def score_response(test_id: str, response: str, hand_math: dict) -> int:
         expected_plain = f"{hand_math['final_total']:.2f}"
         return 5 if (expected_str in response or expected_plain in response) else 2
     if test_id == "logic_puzzle":
-        # Answer: Pick from 'Mixed'. Since every label is wrong, Mixed must be purely Apples or Oranges.
-        if "mixed" in low and ("all wrong" in low or "incorrect" in low or "guaranteed" in low or "only" in low):
+        # Answer: Pick from 'Mixed'. Must not contradict the "every label is wrong" rule.
+        if "labeled 'oranges' must be 'oranges'" in low or "labeled 'apples' must be 'apples'" in low:
+            return 3
+        if "mixed" in low and ("all wrong" in low or "every" in low or "only" in low):
             return 5
         return 2
     return 3
@@ -271,7 +273,7 @@ def export_tables(results: list[dict], hand_math: dict, out_dir: Path) -> list[P
     """Export Task 2 results, hand verification, and safeguards as CSV tables."""
     saved: list[Path] = []
 
-    res_headers = ["Test", "Prompt", "Result", "Rating_out_of_5"]
+    res_headers = ["Test", "Prompt", "Result", "Rating"]
     res_rows = []
     for r in results:
         prompt_display = (
